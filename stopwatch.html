@@ -2,7 +2,10 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="다섯 건축가의 디자인으로 바뀌는 스탑워치. 랩 기록, 자동 저장, 기록 복사를 지원합니다.">
+<meta name="theme-color" content="#eef2f3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312506a'/%3E%3Cpath d='M16 6v3M13 5h6' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='18' r='8' fill='none' stroke='%23fff' stroke-width='2.5'/%3E%3Cpath d='M16 18v-4' stroke='%23fff' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
 <title>스탑워치</title>
 <style>
   /* 건축가별 색과 모양. body의 data-theme 값에 따라 바뀐다. */
@@ -42,26 +45,31 @@
   /* 화면 높이에 딱 맞춘다. 세로 화면은 그림이 위, 가로 화면은 그림이 오른쪽. */
   main {
     height: 100vh; height: 100dvh; display: grid;
-    grid-template: 30fr 70fr / minmax(0, 1fr);
+    grid-template: 34fr 66fr / minmax(0, 1fr);
   }
-  .scene { position: relative; overflow: hidden; order: -1; }
-  .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
-  .scene svg.on { opacity: 1; }
+  .scene { position: relative; overflow: hidden; order: -1; display: flex; flex-direction: column; }
+  #art { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .scene #art svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+  .scene #art svg.on { opacity: 1; }
   .panel {
-    min-height: 0; container-type: inline-size; padding: 18px 24px 24px;
+    min-height: 0; container-type: inline-size; padding: 18px 24px max(16px, env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 14px;
   }
-  header { display: flex; justify-content: space-between; align-items: baseline; line-height: 24px; }
+  header { display: flex; justify-content: space-between; align-items: center; height: 24px; }
   h1 { margin: 0; font-size: 1rem; font-weight: 600; }
-  #architect { font-size: .875rem; color: var(--muted); }
+  #copy {
+    min-height: 32px; margin: -4px 0; padding: 0 12px; font-size: .8125rem;
+    border-width: 1px; border-radius: 8px;
+  }
+  #copy[hidden] { display: block; visibility: hidden; }   /* 숨겨도 자리는 유지 */
   #time {
     white-space: nowrap; height: 1.15em; line-height: 1.15; margin-left: -.04em;
-    font-size: min(19cqw, 15vh); font-weight: var(--weight); font-variant-numeric: tabular-nums;
+    font-size: min(23cqw, 16vh); font-weight: var(--weight); font-variant-numeric: tabular-nums;
   }
-  #time.long { font-size: min(14.5cqw, 15vh); }
+  #time.long { font-size: min(16cqw, 16vh); }
   .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   button {
-    min-height: 56px; cursor: pointer; font: inherit; font-size: 1.125rem; font-weight: 600;
+    min-height: 56px; cursor: pointer; touch-action: manipulation; -webkit-user-select: none; user-select: none; font: inherit; font-size: 1.125rem; font-weight: 600;
     background: var(--btn); color: var(--text);
     border: var(--border) solid var(--line); border-radius: var(--radius2);
     transition: background-color 1.2s, color 1.2s, border-radius 1.2s;
@@ -72,40 +80,68 @@
   button:disabled { color: var(--muted); cursor: default; }
   #toggle { background: var(--go); color: var(--on-go); border-color: var(--go); border-radius: var(--radius); }
   #toggle.running { background: var(--stop); color: var(--on-stop); border-color: var(--stop); }
-  .hint { margin: 0; font-size: .8125rem; line-height: 20px; color: var(--muted); }
-  @media (hover: none) { .hint { display: none; } }
+  /* 랩이 없으면 단축키 안내, 있으면 진행 중인 구간 시간을 같은 자리에 보여 준다. */
+  .info { height: 24px; line-height: 24px; white-space: nowrap; color: var(--muted); }
+  .hint { font-size: .8125rem; }
+  #split { font-variant-numeric: tabular-nums; }
+  #split b { margin-left: 8px; font-size: 1.125rem; font-weight: 600; color: var(--text); }
+  @media (hover: none) { .hint { visibility: hidden; } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* 디자인 고르기 */
+  .switcher {
+    display: flex; align-items: center; padding: 0 10px 0 24px;
+    background: var(--bg); border-bottom: 1px solid var(--line);
+    transition: background-color 1.2s;
+  }
+  #architect { width: 6.2em; margin-right: auto; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+  .switcher button { min-height: 44px; padding: 0; background: none; border: 0; border-radius: 12px; }
+  #dots { display: flex; }
+  #dots button { width: 28px; display: grid; place-items: center; }
+  #dots button::before { content: ""; width: 9px; height: 9px; border: 2px solid var(--text); border-radius: 50%; }
+  #dots button[aria-pressed="true"]::before { background: var(--text); width: 13px; height: 13px; }
+  #auto { width: 44px; display: grid; place-items: center; }
+  #auto svg { width: 18px; height: 18px; fill: currentColor; }
   .laps { flex: 1; min-height: 0; border-top: var(--border) solid var(--line); }
   .scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-  .empty { margin: 0; padding: 16px 0; color: var(--muted); }
+  .empty { margin: 0; padding: 16px 2px; color: var(--muted); }
   table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
   th, td { padding: 10px 2px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
   th { position: sticky; top: 0; background: var(--bg); font-size: .875rem; font-weight: 500; color: var(--muted); transition: background-color 1.2s; }
   th:first-child, td:first-child { text-align: left; }
+  th:first-child { width: 30%; }
+  td small { font-size: .75rem; }
+  @container (max-width: 260px) { td { font-size: .875rem; } td small { font-size: .6875rem; } }
   .fast { color: var(--fast); }
   .slow { color: var(--slow); }
 
   @media (min-aspect-ratio: 1/1) and (min-width: 560px) {
-    main { grid-template: minmax(0, 1fr) / clamp(290px, 36vw, 460px) minmax(0, 1fr); }
+    main { grid-template: minmax(0, 1fr) / clamp(290px, 38vw, 560px) minmax(0, 1fr); }
     .scene { order: 1; }
+    .switcher { position: absolute; left: 12px; bottom: 12px; padding: 0 4px 0 16px; border: 1px solid var(--line); border-radius: 24px; }
     .panel { padding: clamp(14px, 5vh, 48px) clamp(18px, 2.6vw, 40px); gap: clamp(10px, 2.6vh, 24px); }
   }
   @media (max-height: 480px) {
-    .hint { display: none; }
-    button { min-height: 46px; }
+    .info { height: 20px; line-height: 20px; }
+    .controls button { min-height: 46px; }
   }
-  @media (prefers-reduced-motion: reduce) { *, .scene svg { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, .scene #art svg { transition: none !important; } }
 </style>
 </head>
 <body data-theme="foster">
 <main>
   <section class="panel">
-    <header><h1>스탑워치</h1><span id="architect"></span></header>
+    <header><h1>스탑워치</h1><button id="copy" type="button" hidden>기록 복사</button></header>
     <div id="time" role="timer">00:00.00</div>
     <div class="controls" id="controls">
       <button id="second" type="button" disabled>랩</button>
       <button id="toggle" type="button">시작</button>
     </div>
-    <p class="hint">스페이스바: 시작/정지, L: 랩, R: 초기화</p>
+    <div class="info">
+      <div class="hint" id="hint">스페이스바 시작/정지, L 랩, R 초기화</div>
+      <div id="split" hidden>이번 구간<b id="splitTime"></b></div>
+    </div>
+    <div class="sr" id="status" role="status"></div>
     <div class="laps">
       <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="랩 기록">
         <p class="empty" id="empty">랩을 누르면 여기에 기록됩니다</p>
@@ -116,22 +152,56 @@
       </div>
     </div>
   </section>
-  <div class="scene" id="scene" aria-hidden="true"></div>
+  <section class="scene" aria-label="디자인">
+    <div id="art" aria-hidden="true"></div>
+    <div class="switcher">
+      <span id="architect"></span>
+      <div id="dots"></div>
+      <button id="auto" type="button"></button>
+    </div>
+  </section>
 </main>
 <script>
-  const timeEl = document.getElementById('time');
-  const toggleBtn = document.getElementById('toggle');
-  const secondBtn = document.getElementById('second');
-  const table = document.getElementById('table');
-  const lapsEl = document.getElementById('laps');
+  const $ = id => document.getElementById(id);
+  const timeEl = $('time'), toggleBtn = $('toggle'), secondBtn = $('second'), copyBtn = $('copy'), lapsEl = $('laps');
 
-  let running = false;
-  let startedAt = 0;   // 마지막으로 시작한 시각
-  let saved = 0;       // 정지하기 전까지 쌓인 시간(ms)
-  let laps = [];       // 랩을 누른 순간의 전체 시간(ms)
+  // 새로고침하거나 창을 닫아도 이어지도록 이 브라우저에 저장하는 값
+  const state = {
+    running: false,
+    startedAt: 0,    // 마지막으로 시작한 시각
+    saved: 0,        // 정지하기 전까지 쌓인 시간(ms)
+    laps: [],        // 랩을 누른 순간의 전체 시간(ms)
+  };
+  const design = { theme: 0, auto: true };   // 보고 있는 디자인, 자동 전환 여부
+  let undo = null;   // 초기화를 되돌리기 위한 직전 기록
 
-  // 화면 갱신 횟수가 아니라 실제 시각으로 계산해 탭이 뒤에 있어도 밀리지 않는다.
-  const elapsed = () => saved + (running ? Date.now() - startedAt : 0);
+  function save() {
+    try { localStorage.setItem('stopwatch', JSON.stringify(state)); } catch { /* 저장이 막힌 브라우저 */ }
+  }
+  function saveDesign() {
+    try { localStorage.setItem('stopwatch-design', JSON.stringify(design)); } catch { /* 저장이 막힌 브라우저 */ }
+  }
+  function load() {
+    try {
+      const old = JSON.parse(localStorage.getItem('stopwatch'));
+      const num = v => Number.isFinite(v) && v >= 0;
+      if (!old || !num(old.saved) || !num(old.startedAt) || !Array.isArray(old.laps) || !old.laps.every(num)) return;
+      state.running = old.running === true && old.startedAt <= Date.now();
+      state.startedAt = old.startedAt;
+      state.saved = old.saved;
+      state.laps = old.laps;
+    } catch { /* 저장된 값이 없거나 깨졌으면 처음부터 */ }
+  }
+  function loadDesign() {
+    try {
+      const old = JSON.parse(localStorage.getItem('stopwatch-design'));
+      if ([0, 1, 2, 3, 4].includes(old?.theme)) design.theme = old.theme;
+      design.auto = old?.auto !== false;
+    } catch { /* 저장된 값이 깨졌으면 기본값 */ }
+  }
+
+  // 화면 갱신 횟수가 아니라 실제 시각으로 계산해 탭이 뒤에 있거나 기기가 잠들어도 밀리지 않는다.
+  const elapsed = () => state.saved + (state.running ? Math.max(0, Date.now() - state.startedAt) : 0);
   const pad = n => String(n).padStart(2, '0');
 
   function format(ms) {
@@ -146,87 +216,173 @@
     const ms = elapsed();
     timeEl.textContent = format(ms);
     timeEl.classList.toggle('long', ms >= 3600000);
+    if (state.laps.length) $('splitTime').textContent = format(Math.max(0, ms - state.laps.at(-1)));
   }
 
+  // 다른 탭을 볼 때도 탭 제목에서 시간을 확인할 수 있다.
+  function showTitle() {
+    const ms = elapsed();
+    document.title = ms ? format(ms).slice(0, -3) + (state.running ? '' : ' 정지') + ' | 스탑워치' : '스탑워치';
+  }
+
+  let ticking = false;
   function tick() {
-    if (!running) return;
-    showTime();
-    requestAnimationFrame(tick);
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function frame() {
+      ticking = state.running;
+      if (!ticking) return;
+      showTime();
+      requestAnimationFrame(frame);
+    });
   }
 
   function showButtons() {
     // 버튼을 눌렀을 때는 색이 바로 바뀌고, 디자인이 바뀔 때만 천천히 바뀐다.
-    const controls = document.getElementById('controls');
-    controls.classList.add('now');
-    setTimeout(() => controls.classList.remove('now'), 50);
-    toggleBtn.textContent = running ? '정지' : saved ? '계속' : '시작';
-    toggleBtn.classList.toggle('running', running);
-    secondBtn.textContent = !running && saved ? '초기화' : '랩';
-    secondBtn.disabled = !running && !saved;
+    $('controls').classList.add('now');
+    setTimeout(() => $('controls').classList.remove('now'), 50);
+    toggleBtn.textContent = state.running ? '정지' : state.saved ? '계속' : '시작';
+    toggleBtn.classList.toggle('running', state.running);
+    secondBtn.textContent = state.running ? '랩' : state.saved ? '초기화' : undo ? '되돌리기' : '랩';
+    secondBtn.disabled = !state.running && !state.saved && !undo;
   }
 
   function showLaps() {
+    const laps = state.laps;
     const splits = laps.map((t, i) => t - (laps[i - 1] || 0));
     const min = Math.min(...splits), max = Math.max(...splits);
     lapsEl.replaceChildren(...splits.map((split, i) => {
       const row = document.createElement('tr');
-      let label = String(i + 1);
+      let tag = '';
       if (splits.length > 1 && min !== max) {
-        if (split === min) { row.className = 'fast'; label += ' 최고'; }
-        if (split === max) { row.className = 'slow'; label += ' 최저'; }
+        if (split === min) { row.className = 'fast'; tag = '가장 빠름'; }
+        if (split === max) { row.className = 'slow'; tag = '가장 느림'; }
       }
-      for (const text of [label, format(split), format(laps[i])]) {
-        row.insertCell().textContent = text;
+      for (const text of [i + 1, format(split), format(laps[i])]) row.insertCell().textContent = text;
+      if (tag) {
+        const small = document.createElement('small');
+        small.textContent = tag;
+        row.cells[0].append(' ', small);
       }
       return row;
     }).reverse());
-    table.hidden = laps.length === 0;
-    document.getElementById('empty').hidden = laps.length > 0;
-    document.getElementById('scroll').scrollTop = 0; // 최신 랩이 항상 맨 위에 보이게
+    const any = laps.length > 0;
+    $('table').hidden = copyBtn.hidden = $('split').hidden = !any;
+    $('empty').hidden = $('hint').hidden = any;
+    $('scroll').scrollTop = 0;   // 최신 랩이 항상 맨 위에 보이게
   }
 
+  function showAll() { showTime(); showTitle(); showButtons(); showLaps(); }
+  const say = text => { $('status').textContent = text; };   // 화면 낭독기용 안내
+
   function toggle() {
-    if (running) {
-      saved = elapsed();
-      running = false;
+    if (state.running) {
+      state.saved = elapsed();
+      state.running = false;
+      say('정지 ' + format(state.saved));
     } else {
-      startedAt = Date.now();
-      running = true;
-      requestAnimationFrame(tick);
+      state.startedAt = Date.now();
+      state.running = true;
+      undo = null;
+      say('시작');
+      tick();
     }
-    showTime();
-    showButtons();
+    save(); keepAwake(); showTime(); showTitle(); showButtons();
   }
 
   function lap() {
-    if (!running) return;
-    laps.push(elapsed());
-    showLaps();
+    if (!state.running) return;
+    const now = Math.max(elapsed(), state.laps.at(-1) || 0);   // 기기 시계가 뒤로 바뀌어도 음수 구간은 만들지 않는다
+    state.laps.push(Math.floor(now / 10) * 10);   // 화면과 같은 0.01초 단위로 저장해 구간의 합이 전체 시간과 맞는다
+    save(); showTime(); showLaps();
+    say('랩 ' + state.laps.length);
   }
 
   function reset() {
-    if (running) return;
-    saved = 0;
-    laps = [];
-    showTime();
-    showButtons();
-    showLaps();
+    if (state.running || !state.saved) return;
+    undo = { saved: state.saved, laps: state.laps };
+    state.saved = 0;
+    state.laps = [];
+    save(); showAll();
+    say('초기화했습니다. 되돌릴 수 있습니다.');
   }
 
+  function restore() {
+    if (state.running || !undo) return;
+    Object.assign(state, undo);
+    undo = null;
+    save(); showAll();
+    say('되돌렸습니다 ' + format(state.saved));
+  }
+
+  async function copy() {
+    const rows = state.laps.map((t, i) => [i + 1, format(t - (state.laps[i - 1] || 0)), format(t)].join('\t'));
+    const table = ['랩\t구간 기록\t전체 시간', ...rows].join('\n');
+    let ok = true;
+    try { await navigator.clipboard.writeText(table); }
+    catch {
+      // 클립보드 권한이 막힌 브라우저에서는 예전 방식으로 복사한다.
+      const area = document.createElement('textarea');
+      area.value = table;
+      area.className = 'sr';
+      document.body.append(area);
+      area.select();
+      ok = document.execCommand('copy');
+      area.remove();
+    }
+    const text = ok ? '복사했습니다' : '복사 실패';
+    copyBtn.textContent = text;
+    say(text);
+    setTimeout(() => { copyBtn.textContent = '기록 복사'; }, 1500);
+  }
+
+  // 재는 동안 휴대폰 화면이 꺼지지 않게 한다(지원하는 브라우저만).
+  let wakeLock = null;
+  async function keepAwake() {
+    try {
+      if (state.running && !document.hidden && !wakeLock) {
+        const lock = await navigator.wakeLock.request('screen');
+        lock.addEventListener('release', () => { if (wakeLock === lock) wakeLock = null; });
+        wakeLock = lock;
+      }
+      if (!state.running && wakeLock) await wakeLock.release();
+    } catch { /* 지원하지 않거나 배터리 절약 중 */ }
+  }
+  document.addEventListener('visibilitychange', keepAwake);
+
   toggleBtn.addEventListener('click', toggle);
-  secondBtn.addEventListener('click', () => running ? lap() : reset());
+  secondBtn.addEventListener('click', () => state.running ? lap() : state.saved ? reset() : restore());
+  copyBtn.addEventListener('click', copy);
+  // 마우스로 누른 버튼에는 포커스를 남기지 않아 스페이스바가 항상 시작/정지로 작동한다.
+  document.addEventListener('click', e => {
+    if (e.detail > 0) e.target.closest('button')?.blur();
+  });
 
   // e.code를 쓰므로 한글 입력 상태에서도 단축키가 작동한다.
   document.addEventListener('keydown', e => {
     if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    if (e.code === 'Space') {
+      if (document.activeElement.tagName === 'BUTTON') return;   // Tab으로 고른 버튼은 그 버튼이 눌린다
+      e.preventDefault();
+      toggle();
+    }
     else if (e.code === 'KeyL') lap();
     else if (e.code === 'KeyR') reset();
   });
-  // 버튼에 포커스가 있을 때 스페이스바가 두 번 처리되는 것을 막는다.
-  document.addEventListener('keyup', e => {
-    if (e.code === 'Space') e.preventDefault();
+
+  // 창을 여러 개 열어도 같은 스탑워치를 보여 준다.
+  window.addEventListener('storage', e => {
+    if (e.key !== 'stopwatch') return;
+    undo = null;
+    load(); showAll(); tick(); keepAwake();
   });
+
+  load();
+  loadDesign();
+  showAll();
+  tick();
+  keepAwake();
+  setInterval(() => { if (state.running) showTitle(); }, 1000);
 </script>
 <script>
   /* ---------- 건축 장면: 화면 크기에 맞춰 SVG로 직접 그린다 ---------- */
@@ -445,26 +601,53 @@
     { id: 'ando', name: '안도 다다오', draw: ando },
     { id: 'heatherwick', name: '토머스 헤더윅', draw: heatherwick },
   ];
-  const sceneEl = document.getElementById('scene');
-  let current = 0;
+  const artEl = $('art');
+  const icons = {
+    pause: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M4 3h3.5v12H4zM10.5 3H14v12h-3.5z"/></svg>',
+    play: '<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 2.5v13L15.5 9z"/></svg>',
+  };
+  let timer;
 
   function drawScenes() {
-    const w = sceneEl.clientWidth, h = sceneEl.clientHeight;
+    const w = artEl.clientWidth, h = artEl.clientHeight;
     if (!w || !h) return;
-    sceneEl.innerHTML = themes.map((t, i) =>
-      `<svg viewBox="0 0 ${w} ${h}" class="${i === current ? 'on' : ''}">${t.draw(w, h)}</svg>`).join('');
+    artEl.innerHTML = themes.map((t, i) =>
+      `<svg viewBox="0 0 ${w} ${h}" class="${i === design.theme ? 'on' : ''}">${t.draw(w, h)}</svg>`).join('');
   }
 
   function showTheme(i) {
-    current = i % themes.length;
-    document.body.dataset.theme = themes[current].id;
-    document.getElementById('architect').textContent = themes[current].name;
-    [...sceneEl.children].forEach((svg, k) => svg.classList.toggle('on', k === current));
+    design.theme = i % themes.length;
+    document.body.dataset.theme = themes[design.theme].id;
+    $('architect').textContent = themes[design.theme].name;
+    [...artEl.children].forEach((svg, k) => svg.classList.toggle('on', k === design.theme));
+    [...$('dots').children].forEach((dot, k) => dot.setAttribute('aria-pressed', k === design.theme));
+    document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.body).getPropertyValue('--bg').trim();
+    saveDesign();
   }
 
-  showTheme(0);
-  new ResizeObserver(drawScenes).observe(sceneEl);
-  setInterval(() => showTheme(current + 1), SWITCH_MS);
+  function schedule() {
+    clearInterval(timer);
+    if (design.auto) timer = setInterval(() => showTheme(design.theme + 1), SWITCH_MS);
+    const label = design.auto ? '디자인 자동 전환 멈추기' : '디자인 자동 전환 켜기';
+    $('auto').innerHTML = design.auto ? icons.pause : icons.play;
+    $('auto').title = label;
+    $('auto').setAttribute('aria-label', label);
+  }
+
+  $('dots').append(...themes.map((t, i) => {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.title = t.name;
+    dot.setAttribute('aria-label', t.name + ' 디자인');
+    // 직접 고르면 그 디자인부터 다시 20초를 센다.
+    dot.addEventListener('click', () => { showTheme(i); schedule(); });
+    return dot;
+  }));
+  $('auto').addEventListener('click', () => { design.auto = !design.auto; saveDesign(); schedule(); });
+
+  showTheme(design.theme);
+  schedule();
+  new ResizeObserver(drawScenes).observe(artEl);
 </script>
 </body>
 </html>
