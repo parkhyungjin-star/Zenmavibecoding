@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스탑워치</title>
+<style>
+  /* 건축가별 색과 모양. body의 data-theme 값에 따라 바뀐다. */
+  body[data-theme="foster"] {
+    --bg: #eef2f3; --text: #14272f; --muted: #4d636c; --line: #c3d0d4; --btn: #d8e2e5;
+    --go: #12506a; --on-go: #fff; --stop: #9e2f22; --on-stop: #fff; --fast: #0c5a4a; --slow: #9e2f22;
+    --weight: 300; --radius: 3px; --radius2: 3px; --border: 1px;
+  }
+  body[data-theme="zaha"] {
+    --bg: #1a1d29; --text: #f3f3f8; --muted: #aeb1c4; --line: #3a3e52; --btn: #2c3042;
+    --go: #e9e9f2; --on-go: #1a1d29; --stop: #ff8d78; --on-stop: #1a1d29; --fast: #a9c8ff; --slow: #ff9f8d;
+    --weight: 200; --radius: 44px 10px 44px 10px; --radius2: 10px 44px 10px 44px; --border: 1px;
+  }
+  body[data-theme="big"] {
+    --bg: #ffd21f; --text: #111; --muted: #4a3f00; --line: #111; --btn: #fff;
+    --go: #111; --on-go: #ffd21f; --stop: #c8101a; --on-stop: #fff; --fast: #00522a; --slow: #a00010;
+    --weight: 800; --radius: 0px; --radius2: 0px; --border: 3px;
+  }
+  body[data-theme="ando"] {
+    --bg: #c4c3be; --text: #1d1e1d; --muted: #474846; --line: #a3a29c; --btn: #b3b2ac;
+    --go: #1d1e1d; --on-go: #f6f1df; --stop: #74271c; --on-stop: #fff; --fast: #1d4a35; --slow: #74271c;
+    --weight: 200; --radius: 0px; --radius2: 0px; --border: 1px;
+  }
+  body[data-theme="heatherwick"] {
+    --bg: #f6e6d6; --text: #3b2018; --muted: #74503f; --line: #dfc1a8; --btn: #ecd0b8;
+    --go: #8a3f22; --on-go: #fff; --stop: #5d1f2c; --on-stop: #fff; --fast: #435b1d; --slow: #9b2c1c;
+    --weight: 500; --radius: 14px 14px 30px 30px; --radius2: 14px 14px 30px 30px; --border: 1px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Helvetica Neue", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    transition: background-color 1.2s, color 1.2s;
+  }
+  body[data-theme="heatherwick"] { font-family: ui-rounded, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+
+  /* 화면 높이에 딱 맞춘다. 세로 화면은 그림이 위, 가로 화면은 그림이 오른쪽. */
+  main {
+    height: 100vh; height: 100dvh; display: grid;
+    grid-template: 30fr 70fr / minmax(0, 1fr);
+  }
+  .scene { position: relative; overflow: hidden; order: -1; }
+  .scene svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.2s; }
+  .scene svg.on { opacity: 1; }
+  .panel {
+    min-height: 0; container-type: inline-size; padding: 18px 24px 24px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  header { display: flex; justify-content: space-between; align-items: baseline; line-height: 24px; }
+  h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+  #architect { font-size: .875rem; color: var(--muted); }
+  #time {
+    white-space: nowrap; height: 1.15em; line-height: 1.15; margin-left: -.04em;
+    font-size: min(19cqw, 15vh); font-weight: var(--weight); font-variant-numeric: tabular-nums;
+  }
+  #time.long { font-size: min(14.5cqw, 15vh); }
+  .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button {
+    min-height: 56px; cursor: pointer; font: inherit; font-size: 1.125rem; font-weight: 600;
+    background: var(--btn); color: var(--text);
+    border: var(--border) solid var(--line); border-radius: var(--radius2);
+    transition: background-color 1.2s, color 1.2s, border-radius 1.2s;
+  }
+  .now button { transition: none; }
+  button:active:not(:disabled) { transform: translateY(2px); }
+  button:focus-visible, .scroll:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+  button:disabled { color: var(--muted); cursor: default; }
+  #toggle { background: var(--go); color: var(--on-go); border-color: var(--go); border-radius: var(--radius); }
+  #toggle.running { background: var(--stop); color: var(--on-stop); border-color: var(--stop); }
+  .hint { margin: 0; font-size: .8125rem; line-height: 20px; color: var(--muted); }
+  @media (hover: none) { .hint { display: none; } }
+  .laps { flex: 1; min-height: 0; border-top: var(--border) solid var(--line); }
+  .scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .empty { margin: 0; padding: 16px 0; color: var(--muted); }
+  table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
+  th, td { padding: 10px 2px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  th { position: sticky; top: 0; background: var(--bg); font-size: .875rem; font-weight: 500; color: var(--muted); transition: background-color 1.2s; }
+  th:first-child, td:first-child { text-align: left; }
+  .fast { color: var(--fast); }
+  .slow { color: var(--slow); }
+
+  @media (min-aspect-ratio: 1/1) and (min-width: 560px) {
+    main { grid-template: minmax(0, 1fr) / clamp(290px, 36vw, 460px) minmax(0, 1fr); }
+    .scene { order: 1; }
+    .panel { padding: clamp(14px, 5vh, 48px) clamp(18px, 2.6vw, 40px); gap: clamp(10px, 2.6vh, 24px); }
+  }
+  @media (max-height: 480px) {
+    .hint { display: none; }
+    button { min-height: 46px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, .scene svg { transition: none !important; } }
+</style>
+</head>
+<body data-theme="foster">
+<main>
+  <section class="panel">
+    <header><h1>스탑워치</h1><span id="architect"></span></header>
+    <div id="time" role="timer">00:00.00</div>
+    <div class="controls" id="controls">
+      <button id="second" type="button" disabled>랩</button>
+      <button id="toggle" type="button">시작</button>
+    </div>
+    <p class="hint">스페이스바: 시작/정지, L: 랩, R: 초기화</p>
+    <div class="laps">
+      <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="랩 기록">
+        <p class="empty" id="empty">랩을 누르면 여기에 기록됩니다</p>
+        <table id="table" hidden>
+          <thead><tr><th scope="col">랩</th><th scope="col">구간 기록</th><th scope="col">전체 시간</th></tr></thead>
+          <tbody id="laps"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+  <div class="scene" id="scene" aria-hidden="true"></div>
+</main>
+<script>
+  const timeEl = document.getElementById('time');
+  const toggleBtn = document.getElementById('toggle');
+  const secondBtn = document.getElementById('second');
+  const table = document.getElementById('table');
+  const lapsEl = document.getElementById('laps');
+
+  let running = false;
+  let startedAt = 0;   // 마지막으로 시작한 시각
+  let saved = 0;       // 정지하기 전까지 쌓인 시간(ms)
+  let laps = [];       // 랩을 누른 순간의 전체 시간(ms)
+
+  // 화면 갱신 횟수가 아니라 실제 시각으로 계산해 탭이 뒤에 있어도 밀리지 않는다.
+  const elapsed = () => saved + (running ? Date.now() - startedAt : 0);
+  const pad = n => String(n).padStart(2, '0');
+
+  function format(ms) {
+    const cs = Math.floor(ms / 10);
+    const h = Math.floor(cs / 360000);
+    const m = Math.floor(cs / 6000) % 60;
+    const s = Math.floor(cs / 100) % 60;
+    return (h ? pad(h) + ':' : '') + pad(m) + ':' + pad(s) + '.' + pad(cs % 100);
+  }
+
+  function showTime() {
+    const ms = elapsed();
+    timeEl.textContent = format(ms);
+    timeEl.classList.toggle('long', ms >= 3600000);
+  }
+
+  function tick() {
+    if (!running) return;
+    showTime();
+    requestAnimationFrame(tick);
+  }
+
+  function showButtons() {
+    // 버튼을 눌렀을 때는 색이 바로 바뀌고, 디자인이 바뀔 때만 천천히 바뀐다.
+    const controls = document.getElementById('controls');
+    controls.classList.add('now');
+    setTimeout(() => controls.classList.remove('now'), 50);
+    toggleBtn.textContent = running ? '정지' : saved ? '계속' : '시작';
+    toggleBtn.classList.toggle('running', running);
+    secondBtn.textContent = !running && saved ? '초기화' : '랩';
+    secondBtn.disabled = !running && !saved;
+  }
+
+  function showLaps() {
+    const splits = laps.map((t, i) => t - (laps[i - 1] || 0));
+    const min = Math.min(...splits), max = Math.max(...splits);
+    lapsEl.replaceChildren(...splits.map((split, i) => {
+      const row = document.createElement('tr');
+      let label = String(i + 1);
+      if (splits.length > 1 && min !== max) {
+        if (split === min) { row.className = 'fast'; label += ' 최고'; }
+        if (split === max) { row.className = 'slow'; label += ' 최저'; }
+      }
+      for (const text of [label, format(split), format(laps[i])]) {
+        row.insertCell().textContent = text;
+      }
+      return row;
+    }).reverse());
+    table.hidden = laps.length === 0;
+    document.getElementById('empty').hidden = laps.length > 0;
+    document.getElementById('scroll').scrollTop = 0; // 최신 랩이 항상 맨 위에 보이게
+  }
+
+  function toggle() {
+    if (running) {
+      saved = elapsed();
+      running = false;
+    } else {
+      startedAt = Date.now();
+      running = true;
+      requestAnimationFrame(tick);
+    }
+    showTime();
+    showButtons();
+  }
+
+  function lap() {
+    if (!running) return;
+    laps.push(elapsed());
+    showLaps();
+  }
+
+  function reset() {
+    if (running) return;
+    saved = 0;
+    laps = [];
+    showTime();
+    showButtons();
+    showLaps();
+  }
+
+  toggleBtn.addEventListener('click', toggle);
+  secondBtn.addEventListener('click', () => running ? lap() : reset());
+
+  // e.code를 쓰므로 한글 입력 상태에서도 단축키가 작동한다.
+  document.addEventListener('keydown', e => {
+    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    else if (e.code === 'KeyL') lap();
+    else if (e.code === 'KeyR') reset();
+  });
+  // 버튼에 포커스가 있을 때 스페이스바가 두 번 처리되는 것을 막는다.
+  document.addEventListener('keyup', e => {
+    if (e.code === 'Space') e.preventDefault();
+  });
+</script>
+<script>
+  /* ---------- 건축 장면: 화면 크기에 맞춰 SVG로 직접 그린다 ---------- */
+  const SWITCH_MS = 20000;   // 디자인이 바뀌는 간격
+
+  const pts = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const poly = (a, fill, more = '') => `<polygon points="${pts(a)}" fill="${fill}" ${more}/>`;
+  const line = (a, stroke, width, more = '') => `<polyline points="${pts(a)}" fill="none" stroke="${stroke}" stroke-width="${width}" ${more}/>`;
+  const rect = (x, y, w, h, fill, more = '') => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" ${more}/>`;
+  const grad = (id, stops, dir = 'x2="0" y2="1"') => `<linearGradient id="${id}" ${dir}>${stops.map(([o, c]) => `<stop offset="${o}" stop-color="${c}"/>`).join('')}</linearGradient>`;
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const mix = (a, b, t) => 'rgb(' + a.map((v, i) => Math.round(lerp(v, b[i], Math.max(0, Math.min(1, t))))).join(',') + ')';
+  const range = n => Array.from({ length: n }, (_, i) => i);
+  function random(seed) { return () => (seed = (seed * 16807) % 2147483647) / 2147483647; }
+
+  // 노먼 포스터: 삼각 격자(다이아그리드) 유리 타워와 유리 지붕
+  function foster(w, h) {
+    const rnd = random(11);
+    let o = `<defs>${grad('fSky', [[0, '#a9c4cf'], [.75, '#e6eeef'], [1, '#f6f4ee']])}</defs>` + rect(0, 0, w, h, 'url(#fSky)');
+    for (let x = 0; x < w;) {
+      const bw = h * (.05 + rnd() * .07), bh = h * (.12 + rnd() * .2);
+      o += rect(x, h * .9 - bh, bw, bh + h * .1, '#9db5be', 'opacity=".45"');
+      x += bw + h * .008;
+    }
+    const top = h * .05, base = h * .98, R = Math.min(w * .3, h * .185), cx = w * .5, M = 24, N = 30;
+    const radius = t => R * (t < .36 ? .84 + .16 * Math.sin(t / .36 * Math.PI / 2) : Math.sqrt(1 - Math.pow((t - .36) / .64, 2.3)));
+    const angle = (i, j) => Math.max(-Math.PI / 2, Math.min(Math.PI / 2, (j + (i % 2) * .5) * 2 * Math.PI / M));
+    const v = (i, j) => [cx + radius(i / N) * Math.sin(angle(i, j)), lerp(base, top, i / N)];
+    for (let i = 0; i < N; i++) for (let j = -M / 4 - 1; j <= M / 4; j++) {
+      const odd = i % 2;
+      const tris = odd ? [[[i, j], [i, j + 1], [i + 1, j + 1]], [[i + 1, j], [i + 1, j + 1], [i, j]]]
+                       : [[[i, j], [i, j + 1], [i + 1, j]], [[i + 1, j], [i + 1, j + 1], [i, j + 1]]];
+      tris.forEach((t, k) => {
+        const a = t.reduce((sum, c) => sum + angle(...c), 0) / 3;
+        if (Math.abs(a) > 1.56) return;
+        const band = (((j - Math.floor((i + 1) / 2)) % 4) + 4) % 4 === 0;
+        const light = Math.max(0, Math.cos(a + .75)) * .85 + (k ? .08 : 0) + rnd() * .07;
+        const fill = band ? mix([14, 38, 50], [58, 104, 122], light) : mix([52, 98, 116], [214, 233, 237], light);
+        o += poly(t.map(c => v(...c)), fill, `stroke="#f4f9f9" stroke-width="${Math.max(.5, h / 900)}" stroke-linejoin="round"`);
+      });
+    }
+    // 앞쪽의 물결치는 유리 지붕
+    const C = Math.max(12, Math.round(w / h * 20)), D = 4;
+    const roof = (c, d) => {
+      const u = (c + (d % 2) * .5) / C;
+      const back = .85 - .035 * Math.sin(u * 6.28 + .4), front = .945 - .025 * Math.sin(u * 9.4 + 1);
+      return [u * w, h * lerp(front, back, Math.sin(d / D * Math.PI / 2))];
+    };
+    o += poly([...range(C + 2).map(c => roof(c - .5, 0)), [w, h], [0, h]], '#27424d');
+    for (let c = 0; c <= C; c += 3) {
+      const [x, y] = roof(c, 0);
+      o += line([[x - h * .025, y], [x, h], [x + h * .025, y]], '#dce7e9', h / 380);
+    }
+    for (let d = 0; d < D; d++) for (let c = -1; c <= C; c++) {
+      const odd = d % 2;
+      const tris = odd ? [[[c, d], [c + 1, d], [c + 1, d + 1]], [[c, d + 1], [c + 1, d + 1], [c, d]]]
+                       : [[[c, d], [c + 1, d], [c, d + 1]], [[c, d + 1], [c + 1, d + 1], [c + 1, d]]];
+      for (const t of tris) o += poly(t.map(q => roof(...q)), mix([140, 178, 190], [240, 247, 247], rnd()), 'fill-opacity=".93" stroke="#54727d" stroke-width=".7"');
+    }
+    return o;
+  }
+
+  // 자하 하디드: 이음매 없이 흐르는 흰 곡면
+  function zaha(w, h) {
+    let o = `<defs>${grad('zSky', [[0, '#141724'], [.6, '#4a4865'], [.82, '#b88a92']])}${grad('zGround', [[0, '#c9cad6'], [1, '#6f728a']])}
+      ${grad('zA', [[0, '#8d90a8'], [.45, '#e9e9f1'], [1, '#a5a8bd']], 'x2="1" y2=".25"')}${grad('zB', [[0, '#c3c5d3'], [.35, '#ffffff'], [.75, '#cfd0dd'], [1, '#8a8da6']], 'x2="1" y2=".3"')}
+      ${grad('zGlass', [[0, '#1d2033'], [1, '#e2a36c']])}</defs>`;
+    const g = h * .8, S = 70;
+    o += rect(0, 0, w, h, 'url(#zSky)') + rect(0, g, w, h - g, 'url(#zGround)');
+    for (let k = 1; k < 12; k++) {
+      const f = Math.pow(k / 12, 1.6);
+      o += line(range(S + 1).map(i => [i / S * w, g + (h - g) * f * (1 + .35 * Math.sin(i / S * 5 + k * .12))]), '#ffffff', h / 700, 'opacity=".45"');
+    }
+    const shell = (x0, x1, A, p, q, lean, fill, open) => {
+      const y = (u, s) => g - A * h * (1 - s) * Math.pow(Math.max(0, Math.sin(Math.PI * Math.pow(u, p * (1 + .9 * s)))), q);
+      const curve = s => range(S + 1).map(i => {
+        const top = y(i / S, s), rise = (g - top) / h;
+        return [w * lerp(x0, x1, i / S) + lean * w * rise * rise, top + h * .012];   // 높은 곳일수록 한쪽으로 쏠린다
+      });
+      o += poly(curve(0), fill);
+      const K = 24;
+      for (let k = 1; k < K; k++) o += line(curve(Math.pow(k / K, 1.15)), '#3b3f5c', h / 800, 'opacity=".38"');
+      if (open) {
+        const inner = curve(open);
+        o += poly(inner, 'url(#zGlass)');
+        for (let i = 3; i < S; i += 2) o += line([inner[i], [inner[i][0] + w * .012, g + h * .012]], '#1a1d29', h / 600, 'opacity=".7"');
+        o += line(inner, '#ffffff', h / 130, 'stroke-linejoin="round"');
+      }
+      o += line(curve(0), '#ffffff', h / 350, 'opacity=".9"');
+    };
+    shell(.18, 1.3, .68, 1.5, 1.9, -.75, 'url(#zA)', 0);
+    shell(-.35, .78, .5, 1.9, 1.8, .95, 'url(#zB)', .42);
+    shell(.36, 1.5, .31, .8, 1.5, -1.1, 'url(#zB)', .5);
+    return o;
+  }
+
+  // BIG: 초록 테라스가 계단처럼 쌓인 산 모양 집합주택
+  function big(w, h) {
+    const rnd = random(5), n = 9;
+    const a = Math.min(w * .94 / (2 * n), h * .92 / 18.6);
+    const ox = w / 2, oy = h * .5 + a * .5;
+    const iso = (i, j, z) => [ox + (i - j) * a, oy + (i + j) * a * .5 - z * a - a * .9];
+    let o = rect(0, 0, w, h, '#62c4f0') + `<circle cx="${w * .82}" cy="${h * .17}" r="${h * .075}" fill="#fff"/>`;
+    o += rect(0, oy + a * 1.6, w, h, '#ff6f59');
+    o += poly([iso(-1, -1, 0), iso(n + 1, -1, 0), iso(n + 1, n + 1, 0), iso(-1, n + 1, 0)], '#f4f4f4');
+    const height = (i, j) => (i > 3 && i < 7 && j > 3 && j < 7) ? 0
+      : Math.max(1, Math.round(1 + 6.5 * Math.pow(1 - (i + j) / 16, 1.7) + 4 * Math.pow(i / 8, 2) * Math.pow(1 - j / 8, 2)));
+    const greens = ['#1fa34a', '#35b957', '#5ccb5f', '#168a3f'];
+    const colors = ['#111111', '#111111', '#111111', '#ffd21f', '#ff4f8b'];
+    for (let sum = 0; sum <= 2 * n - 2; sum++) for (let i = 0; i < n; i++) {
+      const j = sum - i;
+      if (j < 0 || j >= n) continue;
+      const H = height(i, j);
+      for (let z = 0; z < H; z++) {
+        const face = (f, fill, win) => {
+          o += poly([f(0, 0), f(1, 0), f(1, 1), f(0, 1)], fill, 'stroke="#111" stroke-width=".6"');
+          o += poly([f(.16, .2), f(.84, .2), f(.84, .8), f(.16, .8)], win);
+        };
+        face((s, t) => iso(i + 1, j + 1 - s, z + t), '#d5d9dc', colors[Math.floor(rnd() * 5)]);
+        face((s, t) => iso(i + s, j + 1, z + t), '#ffffff', colors[Math.floor(rnd() * 5)]);
+      }
+      o += poly([iso(i, j, H), iso(i + 1, j, H), iso(i + 1, j + 1, H), iso(i, j + 1, H)], greens[Math.floor(rnd() * 4)], 'stroke="#111" stroke-width=".6"');
+      if (rnd() < .5) {
+        const [x, y] = iso(i + .5, j + .5, H);
+        o += line([[x, y], [x, y - a * .4]], '#5b3a1e', a * .07) + `<circle cx="${x}" cy="${y - a * .55}" r="${a * .27}" fill="#0d6b31"/>`;
+      }
+    }
+    return o;
+  }
+
+  // 안도 다다오: 노출 콘크리트와 십자로 갈라진 빛
+  function ando(w, h) {
+    const bx = w * .2, by = h * .1, bw = w * .6, bh = h * .62, cx = w / 2, cy = by + bh * .37;
+    const slit = Math.max(4, Math.min(w, h) * .024), floor = by + bh;
+    let o = `<defs>${grad('aCeil', [[0, '#0d0d0d'], [1, '#2b2a28']])}${grad('aFloor', [[0, '#4b4741'], [1, '#100f0e']])}
+      ${grad('aL', [[0, '#1a1918'], [1, '#5f5d58']], 'x2="1" y2="0"')}${grad('aR', [[0, '#6b6862'], [1, '#1c1b1a']], 'x2="1" y2="0"')}
+      <radialGradient id="aWall" cy=".37" r=".75"><stop offset="0" stop-color="#a09b90"/><stop offset="1" stop-color="#4d4b47"/></radialGradient>
+      <filter id="aBlur" x="-50%" y="-50%" width="200%" height="200%" filterUnits="objectBoundingBox"><feGaussianBlur stdDeviation="${slit * 1.3}"/></filter></defs>`;
+    o += poly([[0, 0], [w, 0], [bx + bw, by], [bx, by]], 'url(#aCeil)');
+    o += poly([[0, h], [w, h], [bx + bw, floor], [bx, floor]], 'url(#aFloor)');
+    o += poly([[0, 0], [bx, by], [bx, floor], [0, h]], 'url(#aL)') + poly([[w, 0], [bx + bw, by], [bx + bw, floor], [w, h]], 'url(#aR)');
+    o += rect(bx, by, bw, bh, 'url(#aWall)');
+    // 거푸집 자국과 콘 구멍
+    const rows = 6, cols = Math.max(4, 2 * Math.round(bw / (bh / rows * 2) / 2)), pw = bw / cols, ph = bh / rows;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x = bx + c * pw, y = by + r * ph;
+      o += rect(x, y, pw, ph, (r * 7 + c * 5) % 3 ? '#fff' : '#000', 'fill-opacity=".035" stroke="#33312e" stroke-width=".8"');
+      for (const u of [.17, .5, .83]) for (const t of [.25, .75]) o += `<circle cx="${x + pw * u}" cy="${y + ph * t}" r="${ph * .035}" fill="#2a2826"/>`;
+    }
+    for (let r = 1; r < rows; r++) {
+      o += line([[bx, by + r * ph], [0, h * r / rows]], '#22211f', .9) + line([[bx + bw, by + r * ph], [w, h * r / rows]], '#22211f', .9);
+    }
+    for (const t of [.35, .68]) {
+      o += line([[bx * (1 - t), by * (1 - t)], [bx * (1 - t), lerp(floor, h, t)]], '#22211f', .9);
+      o += line([[w - bx * (1 - t), by * (1 - t)], [w - bx * (1 - t), lerp(floor, h, t)]], '#22211f', .9);
+    }
+    // 오른쪽 벽에 비스듬히 떨어지는 햇빛
+    o += poly([[w, h * .16], [w, h * .5], [bx + bw, by + bh * .92], [bx + bw, by + bh * .72]], '#fff1cf', 'opacity=".2"');
+    // 바닥에 비친 빛
+    o += poly([[cx - slit, floor], [cx + slit, floor], [cx + slit * 4.5, h], [cx - slit * 4.5, h]], '#fff0c8', `opacity=".5" filter="url(#aBlur)"`);
+    // 의자
+    for (let k = 0; k < 6; k++) {
+      const t = Math.pow((k + 1) / 6.6, 1.5), y = lerp(floor, h, t), half = lerp(bw, w, t) / 2, th = lerp(h * .008, h * .034, t);
+      for (const d of [-1, 1]) {
+        const x1 = cx + d * half * .2, x2 = cx + d * half * .84;
+        o += rect(Math.min(x1, x2), y - th * 1.6, Math.abs(x2 - x1), th, '#0c0b0a') + line([[x1, y - th * 1.6], [x2, y - th * 1.6]], '#8f8676', Math.max(.7, th * .1));
+      }
+    }
+    const cross = c => rect(cx - slit / 2, by, slit, bh, c) + rect(bx, cy - slit / 2, bw, slit, c);
+    return o + `<g filter="url(#aBlur)" opacity=".95">${cross('#fff0c4')}</g>` + cross('#fffdf5');
+  }
+
+  // 토머스 헤더윅: 물 위로 솟은 화분 기둥과 그 위의 정원
+  function heatherwick(w, h) {
+    const rnd = random(23), water = h * .84;
+    let o = `<defs>${grad('hSky', [[0, '#f0b48c'], [.6, '#f9dcbd'], [1, '#fdf0df']])}${grad('hWater', [[0, '#c98f6e'], [1, '#6b4136']])}
+      ${[[0, '#e6c1a0', '#b98a6c'], [1, '#d99e74', '#8f5538'], [2, '#cf8555', '#6d3520']].map(([r, a, b]) => grad('hPot' + r, [[0, b], [.35, a], [1, b]], 'x2="1" y2="0"')).join('')}</defs>`;
+    o += rect(0, 0, w, h, 'url(#hSky)') + `<circle cx="${w * .24}" cy="${h * .24}" r="${h * .085}" fill="#fff4e2"/>`;
+    o += rect(0, water, w, h - water, 'url(#hWater)');
+    const leaves = [['#a8a870', '#bfae78', '#c79a6a'], ['#6f8544', '#8d9a4c', '#c2703a'], ['#35542b', '#55732f', '#7f8f38', '#b04a26']];
+    for (let row = 0; row < 3; row++) {
+      const R = Math.min(h * .125, w * .16) * (.62 + row * .19), step = R * 1.72, foot = water + h * (.01 + row * .045);
+      const count = Math.ceil(w / step) + 2;
+      for (let k = 0; k < count; k++) {
+        const cx = (k - .5 + (row % 2) * .5) * step, u = cx / w;
+        const top = h * (.4 + row * .115 - .1 * Math.sin(u * 5.2 + row * .8)) + (rnd() - .5) * h * .05;
+        const deep = R * 1.5, neck = R * .15;
+        // f: -1(왼쪽 윤곽) ~ 1(오른쪽 윤곽). 기둥에서 화분으로 이어지는 곡선
+        const side = f => `${cx + neck * f},${foot} L${cx + neck * f},${top + deep} C${cx + neck * f},${top + deep * .55} ${cx + R * f},${top + deep * .6} ${cx + R * f},${top}`;
+        const leaf = () => leaves[row][Math.floor(rnd() * leaves[row].length)];
+        const blob = (x, y, r) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${leaf()}"/>`;
+        o += `<ellipse cx="${cx}" cy="${top}" rx="${R * .98}" ry="${R * .2}" fill="${['#a08a68', '#6b5a34', '#3a3a1e'][row]}"/>`;
+        // 나무
+        for (let t = 0; t < 2; t++) {
+          const x = cx + (rnd() - .5) * R * 1.1, tall = R * (.7 + rnd() * .7);
+          o += line([[x, top], [x + R * .05, top - tall]], '#5a3626', R * .06);
+          for (let b = 0; b < 9; b++) o += blob(x + (rnd() - .5) * R * .75, top - tall + (rnd() - .5) * R * .6, R * (.12 + rnd() * .14));
+        }
+        for (let b = 0; b < 16; b++) o += blob(cx + (b / 15 - .5) * R * 1.8, top - rnd() * R * .22, R * (.12 + rnd() * .1));
+        o += `<path d="M${side(-1)} Q${cx},${top + R * .22} ${cx + R},${top} C${cx + R},${top + deep * .6} ${cx + neck},${top + deep * .55} ${cx + neck},${top + deep} L${cx + neck},${foot} Z" fill="url(#hPot${row})"/>`;
+        for (const f of [-.78, -.5, -.18, .18, .5, .78]) o += `<path d="M${side(f).replace(/,[\d.]+$/, ',' + (top + R * .11 * (1 - f * f)))}" fill="none" stroke="#4b2416" stroke-width="${Math.max(.5, R * .018)}" opacity=".4"/>`;
+        o += rect(cx - neck, foot, neck * 2, h - foot, '#3b2018', 'opacity=".22"');
+      }
+    }
+    for (let k = 0; k < 26; k++) {
+      const x = rnd() * w, y = lerp(water + h * .02, h, rnd());
+      o += line([[x, y], [x + w * (.03 + rnd() * .08), y]], '#ffe3c4', h / 500, 'opacity=".45"');
+    }
+    return o;
+  }
+
+  const themes = [
+    { id: 'foster', name: '노먼 포스터', draw: foster },
+    { id: 'zaha', name: '자하 하디드', draw: zaha },
+    { id: 'big', name: 'BIG', draw: big },
+    { id: 'ando', name: '안도 다다오', draw: ando },
+    { id: 'heatherwick', name: '토머스 헤더윅', draw: heatherwick },
+  ];
+  const sceneEl = document.getElementById('scene');
+  let current = 0;
+
+  function drawScenes() {
+    const w = sceneEl.clientWidth, h = sceneEl.clientHeight;
+    if (!w || !h) return;
+    sceneEl.innerHTML = themes.map((t, i) =>
+      `<svg viewBox="0 0 ${w} ${h}" class="${i === current ? 'on' : ''}">${t.draw(w, h)}</svg>`).join('');
+  }
+
+  function showTheme(i) {
+    current = i % themes.length;
+    document.body.dataset.theme = themes[current].id;
+    document.getElementById('architect').textContent = themes[current].name;
+    [...sceneEl.children].forEach((svg, k) => svg.classList.toggle('on', k === current));
+  }
+
+  showTheme(0);
+  new ResizeObserver(drawScenes).observe(sceneEl);
+  setInterval(() => showTheme(current + 1), SWITCH_MS);
+</script>
+</body>
+</html>
